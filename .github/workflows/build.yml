@@ -1,1 +1,50 @@
+name: Build iOS
 
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract project
+        run: |
+          unzip -q rails-ios-github-project.zip -d temp
+          cp -R temp/rails-ios-project/www .
+          cp temp/rails-ios-project/package.json .
+          cp temp/rails-ios-project/capacitor.config.json .
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: npm install
+
+      - name: Prepare iOS
+        run: |
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Build
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -r Rails.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rails-IPA
+          path: Rails.ipa
